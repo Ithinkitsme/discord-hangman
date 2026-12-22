@@ -172,19 +172,6 @@ async def hangman_lb(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 
-##### IDEAS ######
-
-##Add a difficulty command
-##Add a board/status command
-##Add categories
-##Add hints
-##Add leaderboards???
-##Add a custom word function?
-
-##################
-
-
-
 ##Handle token errors
 if __name__ == "__main__":
     if not TOKEN:
