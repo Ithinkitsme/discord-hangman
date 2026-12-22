@@ -1,10 +1,23 @@
+###############################################
+#
+# Hangman Discord Bot
+# Authors: Caitlin L., Dr. Rocko T. B. (Puppy)
+#
+###############################################
+
 import os
 
+##Libraries for leaderboard
+import hangman_leaderboard
+
+#Libraries for discord implementation
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
+#Library for random words
 from wonderwords import RandomWord
+
 
 load_dotenv(override=True) ##Ensure any new tokens are overridden
 TOKEN = (os.getenv("DISCORD_TOKEN") or "").strip() ##Ensure no whitespace
@@ -42,9 +55,10 @@ def format_board(game: dict) -> str:
     )
 
 
-##For terminal conformation of connection
+##For terminal conformation of connection and db init
 @bot.event
 async def on_ready():
+    hangman_leaderboard.init_leaderboard()
     print(f"Logged in as {bot.user} (ID: {bot.user.id})")
 
 
@@ -87,12 +101,14 @@ async def guess_letter(ctx: commands.Context, letter: str = None):
     if len(guess) > 1:
         if guess == game["word"]:
             del active_games[ctx.channel.id]
+            hangman_leaderboard.lb_win(ctx.author.id)
             await ctx.send(f"🎉 {ctx.author.display_name} guessed the word, {guess}! 🎉")
             return
         else:
             game["wrong"] += 1
             if game["wrong"] >= 6:
                 word = game["word"]
+                hangman_leaderboard.lb_loss(ctx.author.id)
                 del active_games[ctx.channel.id]
                 await ctx.send(f"Game Over... The word was {word}.")
                 return
@@ -110,6 +126,7 @@ async def guess_letter(ctx: commands.Context, letter: str = None):
     if guess in game["word"]:
         if all(char in game["guessed"] for char in game["word"]):
             word = game["word"]
+            hangman_leaderboard.lb_win(ctx.author.id)
             del active_games[ctx.channel.id]
             await ctx.send(f"All correct letters have been guessed! The word was {word}.")
             return
@@ -120,6 +137,7 @@ async def guess_letter(ctx: commands.Context, letter: str = None):
         #Check game over
         if game["wrong"] >= 6:
             word = game["word"]
+            hangman_leaderboard.lb_loss(ctx.author.id)
             del active_games[ctx.channel.id]
             await ctx.send(f"Game Over... The word was {word}")
             return
@@ -134,6 +152,24 @@ async def stop_hangman(ctx: commands.Context):
         await ctx.send(f"Game Stopped. The word was {word}.")
     else:
         await ctx.send("There is no active game.")
+
+
+##Leaderboard Functions
+@bot.command(name='leaderboard')
+async def hangman_lb(ctx: commands.Context):
+    bestest_guys = hangman_leaderboard.get_top_lb(5)
+
+    if not bestest_guys:
+        await ctx.send("No wins recorded yet. Play a game with !hangman.")
+        return
+
+    embed = discord.Embed(title="Leaderboard")
+    lines = [
+        f"{rank}. <@{user_id}> ---- {wins} wins / {losses} losses --- {win_percent}"
+        for rank, (user_id, wins, losses, win_percent) in enumerate(bestest_guys, start=1)
+    ]
+    embed.description = "\n".join(lines)
+    await ctx.send(embed=embed)
 
 
 ##### IDEAS ######
